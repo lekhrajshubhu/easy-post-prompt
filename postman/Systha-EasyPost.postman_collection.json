@@ -1,0 +1,1495 @@
+{
+  "info": {
+    "_postman_id": "b3b3f4b6-2df8-4d6d-9d45-1d5d3aeb7f35",
+    "name": "Systha EasyPost",
+    "description": "Postman collection for the EasyPost shipping package. Use a local Laravel base URL in the `base_url` variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://jwm-api.test",
+      "type": "string"
+    },
+    {
+      "key": "shipment_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rate_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tracking_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tracker_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "label_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refund_status",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Address Verification",
+      "item": [
+        {
+          "name": "Verify Address - Valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"street1\": \"417 Montgomery St\",\n  \"city\": \"San Francisco\",\n  \"state\": \"CA\",\n  \"zip\": \"94104\",\n  \"country\": \"US\",\n  \"residential\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/addresses/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "addresses",
+                "verify"
+              ]
+            },
+            "description": "Verify an address through EasyPost and return normalized address data."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data;",
+                  "",
+                  "pm.test('Provider is EasyPost', function () {",
+                  "  pm.expect(data.provider).to.equal('easypost');",
+                  "});",
+                  "",
+                  "pm.test('Verification status is present', function () {",
+                  "  pm.expect(data.verification_status).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.test('Verified flag is present', function () {",
+                  "  pm.expect(data.verified).to.be.a('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Missing Street1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"city\": \"San Francisco\",\n  \"state\": \"CA\",\n  \"zip\": \"94104\",\n  \"country\": \"US\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/addresses/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "addresses",
+                "verify"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('street1 validation error exists', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('street1');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Shipment & Rates",
+      "item": [
+        {
+          "name": "Estimate Rates - Valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": {\n    \"name\": \"Sender Name\",\n    \"street1\": \"417 Montgomery St\",\n    \"city\": \"San Francisco\",\n    \"state\": \"CA\",\n    \"zip\": \"94104\",\n    \"country\": \"US\",\n    \"phone\": \"4151234567\"\n  },\n  \"to_address\": {\n    \"name\": \"Receiver Name\",\n    \"street1\": \"55 Water St\",\n    \"city\": \"New York\",\n    \"state\": \"NY\",\n    \"zip\": \"10041\",\n    \"country\": \"US\",\n    \"phone\": \"2125551234\"\n  },\n  \"parcel\": {\n    \"length\": 4,\n    \"width\": 4,\n    \"height\": 4,\n    \"weight\": 1.92\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/rates/estimate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "rates",
+                "estimate"
+              ]
+            },
+            "description": "Create an EasyPost shipment and return normalized rate data without auto-selecting a rate.",
+            "response": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data;",
+                  "const rate = data.rates[0];",
+                  "",
+                  "pm.test('Provider is EasyPost', function () {",
+                  "  pm.expect(data.provider).to.equal('easypost');",
+                  "});",
+                  "",
+                  "pm.test('Shipment id exists', function () {",
+                  "  pm.expect(data.external_id).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Rates array exists', function () {",
+                  "  pm.expect(data.rates).to.be.an('array');",
+                  "  pm.expect(data.rates.length).to.be.greaterThan(0);",
+                  "});",
+                  "",
+                  "pm.test('First rate is normalized', function () {",
+                  "  pm.expect(rate.external_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(rate.shipment_id).to.equal(data.external_id);",
+                  "  pm.expect(rate.carrier).to.be.a('string').and.not.empty;",
+                  "  pm.expect(rate.service).to.be.a('string').and.not.empty;",
+                  "  pm.expect(rate.rate).to.be.a('number');",
+                  "  pm.expect(rate.currency).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('shipment_id', data.external_id);",
+                  "pm.collectionVariables.set('rate_id', rate.external_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Missing From Address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_address\": {\n    \"name\": \"Receiver Name\",\n    \"street1\": \"55 Water St\",\n    \"city\": \"New York\",\n    \"state\": \"NY\",\n    \"zip\": \"10041\",\n    \"country\": \"US\",\n    \"phone\": \"2125551234\"\n  },\n  \"parcel\": {\n    \"length\": 4,\n    \"width\": 4,\n    \"height\": 4,\n    \"weight\": 1.92\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/rates/estimate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "rates",
+                "estimate"
+              ]
+            },
+            "description": "Validation case for a missing from_address payload."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('from_address validation error exists', function () {",
+                  "  pm.expect(body.errors).to.have.property('from_address');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Missing To Address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": {\n    \"name\": \"Sender Name\",\n    \"street1\": \"417 Montgomery St\",\n    \"city\": \"San Francisco\",\n    \"state\": \"CA\",\n    \"zip\": \"94104\",\n    \"country\": \"US\",\n    \"phone\": \"4151234567\"\n  },\n  \"parcel\": {\n    \"length\": 4,\n    \"width\": 4,\n    \"height\": 4,\n    \"weight\": 1.92\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/rates/estimate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "rates",
+                "estimate"
+              ]
+            },
+            "description": "Validation case for a missing to_address payload."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('to_address validation error exists', function () {",
+                  "  pm.expect(body.errors).to.have.property('to_address');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Invalid Parcel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": {\n    \"name\": \"Sender Name\",\n    \"street1\": \"417 Montgomery St\",\n    \"city\": \"San Francisco\",\n    \"state\": \"CA\",\n    \"zip\": \"94104\",\n    \"country\": \"US\",\n    \"phone\": \"4151234567\"\n  },\n  \"to_address\": {\n    \"name\": \"Receiver Name\",\n    \"street1\": \"55 Water St\",\n    \"city\": \"New York\",\n    \"state\": \"NY\",\n    \"zip\": \"10041\",\n    \"country\": \"US\",\n    \"phone\": \"2125551234\"\n  },\n  \"parcel\": {\n    \"length\": 0,\n    \"width\": 4,\n    \"height\": 4,\n    \"weight\": 1.92\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/rates/estimate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "rates",
+                "estimate"
+              ]
+            },
+            "description": "Validation case for an invalid parcel length."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('parcel.length validation error exists', function () {",
+                  "  pm.expect(body.errors).to.have.property('parcel.length');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Zero Weight",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from_address\": {\n    \"name\": \"Sender Name\",\n    \"street1\": \"417 Montgomery St\",\n    \"city\": \"San Francisco\",\n    \"state\": \"CA\",\n    \"zip\": \"94104\",\n    \"country\": \"US\",\n    \"phone\": \"4151234567\"\n  },\n  \"to_address\": {\n    \"name\": \"Receiver Name\",\n    \"street1\": \"55 Water St\",\n    \"city\": \"New York\",\n    \"state\": \"NY\",\n    \"zip\": \"10041\",\n    \"country\": \"US\",\n    \"phone\": \"2125551234\"\n  },\n  \"parcel\": {\n    \"length\": 4,\n    \"width\": 4,\n    \"height\": 4,\n    \"weight\": 0\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/rates/estimate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "rates",
+                "estimate"
+              ]
+            },
+            "description": "Validation case for zero parcel weight."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('parcel.weight validation error exists', function () {",
+                  "  pm.expect(body.errors).to.have.property('parcel.weight');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Shipment & Label",
+      "item": [
+        {
+          "name": "Retrieve Shipment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/shipments/{{shipment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "shipments",
+                "{{shipment_id}}"
+              ]
+            },
+            "description": "Retrieve a normalized shipment by EasyPost shipment ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data;",
+                  "",
+                  "pm.test('Shipment id exists', function () {",
+                  "  pm.expect(data.external_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "if (data.tracking_code) {",
+                  "  pm.collectionVariables.set('tracking_code', data.tracking_code);",
+                  "}",
+                  "",
+                  "if (data.tracker_id) {",
+                  "  pm.collectionVariables.set('tracker_id', data.tracker_id);",
+                  "}",
+                  "",
+                  "if (data.postage_label && data.postage_label.label_url) {",
+                  "  pm.collectionVariables.set('label_url', data.postage_label.label_url);",
+                  "}",
+                  "",
+                  "pm.test('Selected rate is normalized when present', function () {",
+                  "  if (data.selected_rate) {",
+                  "    pm.expect(data.selected_rate.external_id).to.be.a('string').and.not.empty;",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buy Label - Valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shipment_id\": \"{{shipment_id}}\",\n  \"rate_id\": \"{{rate_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/labels/buy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "labels",
+                "buy"
+              ]
+            },
+            "description": "Buy an EasyPost label using the saved shipment and rate IDs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data;",
+                  "",
+                  "pm.test('Shipment id exists', function () {",
+                  "  pm.expect(data.external_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "pm.test('Selected rate exists', function () {",
+                  "  pm.expect(data.selected_rate).to.be.an('object');",
+                  "  pm.expect(data.selected_rate.external_id).to.equal(pm.collectionVariables.get('rate_id'));",
+                  "});",
+                  "",
+                  "pm.test('Tracking code exists', function () {",
+                  "  pm.expect(data.tracking_code).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Label data exists', function () {",
+                  "  pm.expect(data.postage_label).to.be.an('object');",
+                  "  pm.expect(data.postage_label.label_url).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "if (data.tracking_code) {",
+                  "  pm.collectionVariables.set('tracking_code', data.tracking_code);",
+                  "}",
+                  "",
+                  "if (data.tracker_id) {",
+                  "  pm.collectionVariables.set('tracker_id', data.tracker_id);",
+                  "}",
+                  "",
+                  "if (data.postage_label && data.postage_label.label_url) {",
+                  "  pm.collectionVariables.set('label_url', data.postage_label.label_url);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Missing Shipment ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rate_id\": \"{{rate_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/labels/buy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "labels",
+                "buy"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('shipment_id validation error exists', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('shipment_id');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Missing Rate ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shipment_id\": \"{{shipment_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/labels/buy",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "labels",
+                "buy"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('rate_id validation error exists', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('rate_id');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Tracking",
+      "item": [
+        {
+          "name": "Retrieve Tracker",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/trackers/{{tracker_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "trackers",
+                "{{tracker_id}}"
+              ]
+            },
+            "description": "Retrieve a normalized EasyPost tracker by tracker ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.test('Tracker id exists', function () {",
+                  "  pm.expect(data.tracker_id).to.equal(pm.collectionVariables.get('tracker_id'));",
+                  "});",
+                  "",
+                  "if (data.tracking_code) {",
+                  "  pm.collectionVariables.set('tracking_code', data.tracking_code);",
+                  "}",
+                  "",
+                  "pm.test('Tracking events are present when available', function () {",
+                  "  pm.expect(data.tracking_events).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Test Tracker - In Transit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tracking_code\": \"EZ2000000002\",\n  \"carrier\": \"USPS\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/trackers/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "trackers",
+                "test"
+              ]
+            },
+            "description": "Create a standalone EasyPost test tracker in transit."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.test('Tracking code is saved', function () {",
+                  "  pm.expect(data.tracking_code).to.equal('EZ2000000002');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('tracker_id', data.tracker_id || data.external_id);",
+                  "pm.collectionVariables.set('tracking_code', data.tracking_code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Test Tracker - Out For Delivery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tracking_code\": \"EZ3000000003\",\n  \"carrier\": \"USPS\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/trackers/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "trackers",
+                "test"
+              ]
+            },
+            "description": "Create a standalone EasyPost test tracker out for delivery."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.collectionVariables.set('tracker_id', data.tracker_id || data.external_id);",
+                  "pm.collectionVariables.set('tracking_code', data.tracking_code);",
+                  "",
+                  "pm.test('Tracking code is saved', function () {",
+                  "  pm.expect(data.tracking_code).to.equal('EZ3000000003');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Test Tracker - Delivered",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tracking_code\": \"EZ4000000004\",\n  \"carrier\": \"USPS\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/trackers/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "trackers",
+                "test"
+              ]
+            },
+            "description": "Create a standalone EasyPost test tracker delivered."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.collectionVariables.set('tracker_id', data.tracker_id || data.external_id);",
+                  "pm.collectionVariables.set('tracking_code', data.tracking_code);",
+                  "",
+                  "pm.test('Tracking code is saved', function () {",
+                  "  pm.expect(data.tracking_code).to.equal('EZ4000000004');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Missing Tracking Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"carrier\": \"USPS\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/trackers/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "trackers",
+                "test"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('tracking_code validation error exists', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('tracking_code');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Refund",
+      "item": [
+        {
+          "name": "Refund Purchased Shipment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/shipments/{{shipment_id}}/refund",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "shipments",
+                "{{shipment_id}}",
+                "refund"
+              ]
+            },
+            "description": "Submit a refund for the purchased shipment created by the label purchase flow."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.test('Shipment id exists', function () {",
+                  "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "pm.test('Refund status is present', function () {",
+                  "  pm.expect(data.refund_status).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('refund_status', data.refund_status);",
+                  "if (data.tracking_code) {",
+                  "  pm.collectionVariables.set('tracking_code', data.tracking_code);",
+                  "}",
+                  "if (data.already_requested !== undefined) {",
+                  "  pm.collectionVariables.set('refund_status', data.refund_status);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Refund Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/shipments/{{shipment_id}}/refund",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "shipments",
+                "{{shipment_id}}",
+                "refund"
+              ]
+            },
+            "description": "Retrieve authoritative refund status for the purchased shipment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.test('Shipment id exists', function () {",
+                  "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('refund_status', data.refund_status || '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refund Again - Duplicate Protection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/shipments/{{shipment_id}}/refund",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "shipments",
+                "{{shipment_id}}",
+                "refund"
+              ]
+            },
+            "description": "Run the refund request again to confirm the package returns the existing authoritative state."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "const data = body.data ?? body;",
+                  "",
+                  "pm.test('Shipment id exists', function () {",
+                  "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "pm.test('Duplicate protection is active', function () {",
+                  "  pm.expect(data.already_requested).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - Invalid Shipment ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/shipments/bad-id/refund",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "shipments",
+                "bad-id",
+                "refund"
+              ]
+            },
+            "description": "Validate that invalid shipment ids are rejected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "pm.test('shipment_id validation error exists', function () {",
+                  "  pm.expect(pm.response.json().errors).to.have.property('shipment_id');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Webhooks",
+      "item": [
+        {
+          "name": "Webhook - tracker.updated sample",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_123\",\n  \"object\": \"Event\",\n  \"description\": \"tracker.updated\",\n  \"result\": {\n    \"id\": \"{{tracker_id}}\",\n    \"tracking_code\": \"{{tracking_code}}\",\n    \"carrier\": \"USPS\",\n    \"status\": \"in_transit\",\n    \"status_detail\": \"in_transit\",\n    \"shipment_id\": \"{{shipment_id}}\",\n    \"tracking_details\": [\n      {\n        \"id\": \"trkdtl_2\",\n        \"status\": \"in_transit\",\n        \"message\": \"Left origin facility\",\n        \"datetime\": \"2026-08-29T09:00:00Z\",\n        \"tracking_location\": {\n          \"city\": \"New York\",\n          \"state\": \"NY\",\n          \"country\": \"US\",\n          \"zip\": \"10001\"\n        }\n      },\n      {\n        \"id\": \"trkdtl_1\",\n        \"status\": \"pre_transit\",\n        \"message\": \"Accepted at USPS Origin Facility\",\n        \"datetime\": \"2026-08-28T08:00:00Z\",\n        \"tracking_location\": {\n          \"city\": \"San Francisco\",\n          \"state\": \"CA\",\n          \"country\": \"US\",\n          \"zip\": \"94104\"\n        }\n      }\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "webhooks"
+              ]
+            },
+            "description": "Signed local sample for EasyPost tracker.updated webhooks."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.environment.get('easypost_webhook_secret');",
+                  "if (secret) {",
+                  "  const rawBody = pm.variables.replaceIn(pm.request.body.raw);",
+                  "  const signature = 'hmac-sha256-hex=' + CryptoJS.HmacSHA256(rawBody, secret).toString();",
+                  "  pm.request.headers.upsert({ key: 'X-Hmac-Signature', value: signature });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test('Webhook was received', function () {",
+                  "  pm.expect(pm.response.json().message).to.equal('Webhook received.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook - refund.successful sample",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_456\",\n  \"object\": \"Event\",\n  \"description\": \"refund.successful\",\n  \"result\": {\n    \"id\": \"rfnd_123\",\n    \"shipment_id\": \"{{shipment_id}}\",\n    \"tracking_code\": \"{{tracking_code}}\",\n    \"status\": \"refunded\",\n    \"carrier\": \"USPS\",\n    \"confirmation_number\": \"REF123\",\n    \"created_at\": \"2026-08-29T00:00:00Z\",\n    \"updated_at\": \"2026-08-29T00:01:00Z\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "webhooks"
+              ]
+            },
+            "description": "Signed local sample for EasyPost refund.successful webhooks."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.environment.get('easypost_webhook_secret');",
+                  "if (secret) {",
+                  "  const rawBody = pm.variables.replaceIn(pm.request.body.raw);",
+                  "  const signature = 'hmac-sha256-hex=' + CryptoJS.HmacSHA256(rawBody, secret).toString();",
+                  "  pm.request.headers.upsert({ key: 'X-Hmac-Signature', value: signature });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook - Unsupported Valid Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_789\",\n  \"object\": \"Event\",\n  \"description\": \"shipment.invoice.created\",\n  \"result\": {\n    \"id\": \"si_123\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "webhooks"
+              ]
+            },
+            "description": "Signed local sample for an unsupported but valid EasyPost event."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.environment.get('easypost_webhook_secret');",
+                  "if (secret) {",
+                  "  const rawBody = pm.variables.replaceIn(pm.request.body.raw);",
+                  "  const signature = 'hmac-sha256-hex=' + CryptoJS.HmacSHA256(rawBody, secret).toString();",
+                  "  pm.request.headers.upsert({ key: 'X-Hmac-Signature', value: signature });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Webhook - Invalid Signature",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_123\",\n  \"object\": \"Event\",\n  \"description\": \"tracker.updated\",\n  \"result\": {\n    \"id\": \"trk_123\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/webhooks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "webhooks"
+              ]
+            },
+            "description": "Webhook sample that intentionally sends an invalid signature."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'X-Hmac-Signature', value: 'hmac-sha256-hex=invalid' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
