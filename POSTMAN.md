@@ -85,9 +85,9 @@ For address verification, send a top-level address payload:
 3. Copy or reuse the saved `shipment_id` and `rate_id` from the Estimate Rates response.
 4. Retrieve Shipment.
 5. Buy Label.
-6. Inspect `selected_rate`, `tracking_code`, and `label_url`.
+6. Inspect `selected_rate`, `tracking_code`, `postage_id`, and `label_url`.
 7. Refund the purchased shipment.
-8. Check `refund_status`.
+8. Check the refund `status` and `created_at` timestamp.
 9. Retrieve refund status again to confirm the authoritative state.
 10. Test the webhook endpoint locally with signed tracker and refund samples.
 
@@ -104,6 +104,7 @@ Refund testing uses the purchased shipment created by the label purchase flow. I
 
 `tracker_id` is the EasyPost tracker identifier returned by the API.
 `tracking_code` is the EasyPost parcel tracking number used to create a standalone test tracker.
+Tracker responses expose event history under `tracking_timeline`, and each item keeps a nested `location` object.
 
 Supported test tracking codes:
 
@@ -133,6 +134,18 @@ The same route path is used for both refund submission and refund-status retriev
 - `shipment.status` describes the shipment lifecycle.
 - `refund_status` describes the EasyPost refund lifecycle.
 
+Refund responses are normalized to the EasyPost refund object shape:
+
+- `id`
+- `object`
+- `created_at`
+- `updated_at`
+- `tracking_code`
+- `confirmation_number`
+- `status`
+- `carrier`
+- `shipment_id`
+
 Supported refund states are:
 
 - `submitted`
@@ -145,7 +158,7 @@ Refund processing may be asynchronous:
 
 1. Buy Label.
 2. Submit Refund.
-3. The first response may return `refund_status = submitted`.
+3. The first response may return `status = submitted`.
 4. EasyPost or the carrier processes the request.
 5. A later refund-status request may return `refunded` or `rejected`.
 
@@ -181,25 +194,31 @@ The endpoint returns normalized package DTO data, not raw EasyPost SDK objects.
 {
   "data": {
     "provider": "easypost",
-    "external_id": "shp_123",
+    "shipment_id": "shp_123",
     "status": "created",
     "tracking_code": "EZ123",
     "from_address": {
       "provider": "easypost",
-      "external_id": "adr_from"
+      "address_id": "adr_from"
     },
     "to_address": {
       "provider": "easypost",
-      "external_id": "adr_to"
+      "address_id": "adr_to"
     },
     "parcel": {
       "provider": "easypost",
-      "external_id": "prcl_123"
+      "parcel_id": "prcl_123"
+    },
+    "postage_label": {
+      "provider": "easypost",
+      "postage_id": "pl_123",
+      "shipment_id": "shp_123",
+      "label_url": "https://example.test/label.png"
     },
     "rates": [
       {
         "provider": "easypost",
-        "external_id": "rate_1",
+        "rate_id": "rate_1",
         "shipment_id": "shp_123",
         "carrier": "UPS",
         "service": "Ground",

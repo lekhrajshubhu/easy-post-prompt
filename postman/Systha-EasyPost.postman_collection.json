@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b3b3f4b6-2df8-4d6d-9d45-1d5d3aeb7f35",
     "name": "Systha EasyPost",
-    "description": "Postman collection for the EasyPost shipping package. Use a local Laravel base URL in the `base_url` variable.",
+    "description": "Postman collection for the EasyPost shipping package. The default `base_url` points to local, but you can switch to production via the environment file.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -43,6 +43,68 @@
     }
   ],
   "item": [
+    {
+      "name": "00 - Debug",
+      "item": [
+        {
+          "name": "Shipping Debug",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/shipping/easypost/debug",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "shipping",
+                "easypost",
+                "debug"
+              ]
+            },
+            "description": "Check whether the shipping package route is loaded on the server and whether the EasyPost SDK and config are available."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is JSON', function () {",
+                  "  pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('Route loaded flag is true', function () {",
+                  "  pm.expect(body.route_loaded).to.equal(true);",
+                  "});",
+                  "",
+                  "pm.test('EasyPost SDK flag is present', function () {",
+                  "  pm.expect(body).to.have.property('easypost_sdk_installed');",
+                  "});",
+                  "",
+                  "pm.test('API key flag is present', function () {",
+                  "  pm.expect(body).to.have.property('easypost_api_key_configured');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "01 - Address Verification",
       "item": [
@@ -99,6 +161,10 @@
                   "",
                   "pm.test('Provider is EasyPost', function () {",
                   "  pm.expect(data.provider).to.equal('easypost');",
+                  "});",
+                  "",
+                  "pm.test('Address id exists', function () {",
+                  "  pm.expect(data.address_id).to.be.a('string').and.not.empty;",
                   "});",
                   "",
                   "pm.test('Verification status is present', function () {",
@@ -227,7 +293,13 @@
                   "});",
                   "",
                   "pm.test('Shipment id exists', function () {",
-                  "  pm.expect(data.external_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.shipment_id).to.be.a('string').and.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('Nested address and parcel ids exist', function () {",
+                  "  pm.expect(data.from_address.address_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.to_address.address_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.parcel.parcel_id).to.be.a('string').and.not.empty;",
                   "});",
                   "",
                   "pm.test('Rates array exists', function () {",
@@ -236,16 +308,16 @@
                   "});",
                   "",
                   "pm.test('First rate is normalized', function () {",
-                  "  pm.expect(rate.external_id).to.be.a('string').and.not.empty;",
-                  "  pm.expect(rate.shipment_id).to.equal(data.external_id);",
+                  "  pm.expect(rate.rate_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(rate.shipment_id).to.equal(data.shipment_id);",
                   "  pm.expect(rate.carrier).to.be.a('string').and.not.empty;",
                   "  pm.expect(rate.service).to.be.a('string').and.not.empty;",
                   "  pm.expect(rate.rate).to.be.a('number');",
                   "  pm.expect(rate.currency).to.be.a('string').and.not.empty;",
                   "});",
                   "",
-                  "pm.collectionVariables.set('shipment_id', data.external_id);",
-                  "pm.collectionVariables.set('rate_id', rate.external_id);"
+                  "pm.collectionVariables.set('shipment_id', data.shipment_id);",
+                  "pm.collectionVariables.set('rate_id', rate.rate_id);"
                 ]
               }
             }
@@ -516,7 +588,13 @@
                   "const data = body.data;",
                   "",
                   "pm.test('Shipment id exists', function () {",
-                  "  pm.expect(data.external_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "pm.test('Nested address and parcel ids exist', function () {",
+                  "  pm.expect(data.from_address.address_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.to_address.address_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.parcel.parcel_id).to.be.a('string').and.not.empty;",
                   "});",
                   "",
                   "if (data.tracking_code) {",
@@ -531,9 +609,15 @@
                   "  pm.collectionVariables.set('label_url', data.postage_label.label_url);",
                   "}",
                   "",
+                  "pm.test('Postage label id exists when present', function () {",
+                  "  if (data.postage_label) {",
+                  "    pm.expect(data.postage_label.postage_id).to.be.a('string').and.not.empty;",
+                  "  }",
+                  "});",
+                  "",
                   "pm.test('Selected rate is normalized when present', function () {",
                   "  if (data.selected_rate) {",
-                  "    pm.expect(data.selected_rate.external_id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.selected_rate.rate_id).to.be.a('string').and.not.empty;",
                   "  }",
                   "});"
                 ]
@@ -593,12 +677,18 @@
                   "const data = body.data;",
                   "",
                   "pm.test('Shipment id exists', function () {",
-                  "  pm.expect(data.external_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
+                  "});",
+                  "",
+                  "pm.test('Nested address and parcel ids exist', function () {",
+                  "  pm.expect(data.from_address.address_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.to_address.address_id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.parcel.parcel_id).to.be.a('string').and.not.empty;",
                   "});",
                   "",
                   "pm.test('Selected rate exists', function () {",
                   "  pm.expect(data.selected_rate).to.be.an('object');",
-                  "  pm.expect(data.selected_rate.external_id).to.equal(pm.collectionVariables.get('rate_id'));",
+                  "  pm.expect(data.selected_rate.rate_id).to.equal(pm.collectionVariables.get('rate_id'));",
                   "});",
                   "",
                   "pm.test('Tracking code exists', function () {",
@@ -607,6 +697,7 @@
                   "",
                   "pm.test('Label data exists', function () {",
                   "  pm.expect(data.postage_label).to.be.an('object');",
+                  "  pm.expect(data.postage_label.postage_id).to.be.a('string').and.not.empty;",
                   "  pm.expect(data.postage_label.label_url).to.be.a('string').and.not.empty;",
                   "});",
                   "",
@@ -784,8 +875,8 @@
                   "  pm.collectionVariables.set('tracking_code', data.tracking_code);",
                   "}",
                   "",
-                  "pm.test('Tracking events are present when available', function () {",
-                  "  pm.expect(data.tracking_events).to.be.an('array');",
+                  "pm.test('Tracking timeline is present when available', function () {",
+                  "  pm.expect(data.tracking_timeline).to.be.an('array');",
                   "});"
                 ]
               }
@@ -843,7 +934,7 @@
                   "  pm.expect(data.tracking_code).to.equal('EZ2000000002');",
                   "});",
                   "",
-                  "pm.collectionVariables.set('tracker_id', data.tracker_id || data.external_id);",
+                  "pm.collectionVariables.set('tracker_id', data.tracker_id);",
                   "pm.collectionVariables.set('tracking_code', data.tracking_code);"
                 ]
               }
@@ -897,7 +988,7 @@
                   "const body = pm.response.json();",
                   "const data = body.data ?? body;",
                   "",
-                  "pm.collectionVariables.set('tracker_id', data.tracker_id || data.external_id);",
+                  "pm.collectionVariables.set('tracker_id', data.tracker_id);",
                   "pm.collectionVariables.set('tracking_code', data.tracking_code);",
                   "",
                   "pm.test('Tracking code is saved', function () {",
@@ -955,7 +1046,7 @@
                   "const body = pm.response.json();",
                   "const data = body.data ?? body;",
                   "",
-                  "pm.collectionVariables.set('tracker_id', data.tracker_id || data.external_id);",
+                  "pm.collectionVariables.set('tracker_id', data.tracker_id);",
                   "pm.collectionVariables.set('tracking_code', data.tracking_code);",
                   "",
                   "pm.test('Tracking code is saved', function () {",
@@ -1070,17 +1161,20 @@
                   "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
                   "});",
                   "",
-                  "pm.test('Refund status is present', function () {",
-                  "  pm.expect(data.refund_status).to.be.a('string');",
+                  "pm.test('Refund payload matches EasyPost shape', function () {",
+                  "  pm.expect(data.object).to.equal('Refund');",
+                  "  pm.expect(data.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.created_at).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.updated_at).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.tracking_code).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.confirmation_number).to.be.a('string');",
+                  "  pm.expect(data.status).to.equal('submitted');",
+                  "  pm.expect(data.carrier).to.be.a('string').and.not.empty;",
                   "});",
                   "",
-                  "pm.collectionVariables.set('refund_status', data.refund_status);",
-                  "if (data.tracking_code) {",
-                  "  pm.collectionVariables.set('tracking_code', data.tracking_code);",
-                  "}",
-                  "if (data.already_requested !== undefined) {",
-                  "  pm.collectionVariables.set('refund_status', data.refund_status);",
-                  "}"
+                  "pm.collectionVariables.set('refund_status', data.status);",
+                  "pm.collectionVariables.set('refund_id', data.id);",
+                  "pm.collectionVariables.set('tracking_code', data.tracking_code);"
                 ]
               }
             }
@@ -1130,7 +1224,7 @@
                   "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
                   "});",
                   "",
-                  "pm.collectionVariables.set('refund_status', data.refund_status || '');"
+                  "pm.collectionVariables.set('refund_status', data.status || '');"
                 ]
               }
             }
@@ -1180,8 +1274,8 @@
                   "  pm.expect(data.shipment_id).to.equal(pm.collectionVariables.get('shipment_id'));",
                   "});",
                   "",
-                  "pm.test('Duplicate protection is active', function () {",
-                  "  pm.expect(data.already_requested).to.be.true;",
+                  "pm.test('Duplicate protection returns the authoritative status', function () {",
+                  "  pm.expect(data.status).to.equal(pm.collectionVariables.get('refund_status'));",
                   "});"
                 ]
               }
